@@ -28,6 +28,7 @@ export interface ProductsListOptions {
   paginate: boolean;
   page: number;
   limit: number;
+  sort?: 'code' | 'price' | 'inventory' | 'shortfall';
 }
 
 export interface ProductInventoryResponse {

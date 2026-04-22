@@ -39,11 +39,22 @@ export class ProductsController {
       const paginate = paginationRequested(req);
       const page = parsePage(req.query.page);
       const limit = parseLimit(req.query.limit);
+      const sort = String(req.query.sort ?? '').trim().toLowerCase();
+      const validSortOptions = ['code', 'price', 'inventory', 'shortfall'];
+      const sortOption = validSortOptions.includes(sort) ? (sort as 'code' | 'price' | 'inventory' | 'shortfall') : 'code';
+      
+      logger.info("sort parameter received", {
+        rawSort: req.query.sort,
+        parsedSort: sort,
+        sortOption,
+      });
+
       const result = await this.productsService.listByWarehouse(warehouse, {
         details,
         paginate,
         page,
         limit,
+        sort: sortOption,
       });
 
       logger.info("products list succeeded", {
@@ -54,7 +65,7 @@ export class ProductsController {
 
       return res.json(result);
     } catch (error) {
-      logger.errorWithCause("products list failed", error);
+      logger.error("products list failed", { error: String(error) });
       return res.status(500).send({ error: String(error) });
     }
   }
@@ -74,7 +85,7 @@ export class ProductsController {
 
       return res.json(inventory);
     } catch (error) {
-      logger.errorWithCause("Inventory list failed", error);
+      logger.error("Inventory list failed", { error: String(error) });
       return res.status(500).send({ error: String(error) });
     }
   }

@@ -11,7 +11,7 @@ async function parseJson<T>(res: Response): Promise<T> {
     let message = res.statusText;
     try {
       const err = JSON.parse(text) as { error?: string };
-      if (err.error) message = err.error;
+      if (err.error) message = err.error;142
     } catch {
       if (text) message = text;
     }
@@ -28,13 +28,17 @@ export function fetchWarehouses(): Promise<PaginatedWarehouses> {
 
 export function fetchProductsForWarehouse(
   warehouseName: string,
-  options?: { details?: boolean },
+  options?: { details?: boolean; sort?: 'code' | 'price' | 'inventory' | 'shortfall' },
 ): Promise<ProductListResponse> {
   const details = options?.details !== false;
   const params = new URLSearchParams({
     warehouse: warehouseName,
     details: details ? "true" : "false",
   });
+  
+  if (options?.sort) {
+    params.append("sort", options.sort);
+  }
   return fetch(`${API_BASE}/products?${params.toString()}`).then((res) =>
     parseJson<ProductListResponse>(res),
   );

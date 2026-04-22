@@ -17,13 +17,16 @@ export class WarehousesController {
     try {
       const params = parseListParams<warehouseTypes>(req, SORT_FIELDS);
       const result = await this.warehousesService.list(params);
+
       logger.info("warehouses list succeeded", {
         total: result.pagination.total,
         page: result.pagination.page,
       });
+
       return res.json(result);
+
     } catch (error) {
-      logger.errorWithCause("warehouses getAll failed", error);
+      logger.error("warehouses getAll failed", { error: String(error) });
       return res.status(500).send({ error: String(error) });
     }
   }

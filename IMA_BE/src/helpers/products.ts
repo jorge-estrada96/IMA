@@ -56,12 +56,33 @@ function shortfallSortKey(shortfall: number | undefined): number {
   return shortfall;
 }
 
-/** Most negative shortfall first, then by code. Rows without shortfall last. */
 export function sortByShortfall(products: Product[]): Product[] {
   return [...products].sort((a, b) => {
     const na = shortfallSortKey(a.shortfall);
     const nb = shortfallSortKey(b.shortfall);
     if (na !== nb) return na - nb;
+    return String(a.code).localeCompare(String(b.code), undefined, {
+      numeric: true,
+    });
+  });
+}
+
+export function sortByPrice(products: Product[]): Product[] {
+  return [...products].sort((a, b) => {
+    const priceA = a.price ?? 0;
+    const priceB = b.price ?? 0;
+    if (priceA !== priceB) return priceB - priceA;
+    return String(a.code).localeCompare(String(b.code), undefined, {
+      numeric: true,
+    });
+  });
+}
+
+export function sortByInventory(products: Product[]): Product[] {
+  return [...products].sort((a, b) => {
+    const invA = a.inventory ?? 0;
+    const invB = b.inventory ?? 0;
+    if (invA !== invB) return invB - invA;
     return String(a.code).localeCompare(String(b.code), undefined, {
       numeric: true,
     });

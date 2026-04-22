@@ -10,11 +10,12 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControlLabel,
+  FormControl,
   InputAdornment,
+  MenuItem,
   Paper,
+  Select,
   Stack,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -32,6 +33,7 @@ import {
   fetchProductsForWarehouse,
 } from "../api";
 import type { Product, ProductInventoryRow } from "../types";
+import { parseCurrency } from "../utils/numbers";
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100] as const;
 
@@ -161,16 +163,16 @@ function ProductInventoryDialog({
 
 function ProductsDataSection({
   warehouseName,
-  includeDetails,
   searchQuery,
+  sort,
   page,
   setPage,
   rowsPerPage,
   setRowsPerPage,
 }: {
   warehouseName: string;
-  includeDetails: boolean;
   searchQuery: string;
+  sort?: 'code' | 'price' | 'inventory' | 'shortfall';
   page: number;
   setPage: (p: number) => void;
   rowsPerPage: number;
@@ -187,10 +189,11 @@ function ProductsDataSection({
 
   useEffect(() => {
     let cancelled = false;
-    fetchProductsForWarehouse(warehouseName, { details: includeDetails })
+    fetchProductsForWarehouse(warehouseName, { details: true, sort })
       .then((res) => {
         if (!cancelled) {
-          setRows(res.data);
+          setRows([]);
+          setRows([...res.data]);
           setLastSync(new Date(res.lastSync).toLocaleTimeString());
         }
       })
@@ -209,13 +212,12 @@ function ProductsDataSection({
     return () => {
       cancelled = true;
     };
-  }, [warehouseName, includeDetails]);
+  }, [warehouseName, sort]);
 
   const filteredRows = useMemo(() => {
     const filtered = rows.filter((row) => matchesSearch(row, searchQuery));
-    if (!includeDetails) return filtered;
     return [...filtered];
-  }, [rows, searchQuery, includeDetails]);
+  }, [rows, searchQuery]);
 
   const paginated = useMemo(() => {
     const start = page * rowsPerPage;
@@ -264,27 +266,22 @@ function ProductsDataSection({
                   <TableCell>Categoría</TableCell>
                   <TableCell align="right">Unidad</TableCell>
                   <TableCell align="right">Precio</TableCell>
-                  {includeDetails && (
-                    <>
-                      <TableCell align="right">Inventario</TableCell>
-                      <TableCell align="right">Mín.</TableCell>
-                      <TableCell align="right">Máx.</TableCell>
-                      <TableCell align="right">PR</TableCell>
-                      <TableCell align="right">Déficit</TableCell>
-                    </>
-                  )}
+                  <TableCell align="right">Existencia</TableCell>
+                  <TableCell align="right">Mín.</TableCell>
+                  <TableCell align="right">Máx.</TableCell>
+                  <TableCell align="right">PR</TableCell>
+                  <TableCell align="right">Diferencia</TableCell>
                   <TableCell align="right">Todos los almacenes</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {paginated.map((row) => {
                   const shortfallNeg =
-                    includeDetails &&
                     row.shortfall != null &&
                     row.shortfall < 0;
                   return (
                     <TableRow
-                      key={row.code}
+                      key={row.code + row.price}
                       hover
                       sx={
                         shortfallNeg
@@ -304,21 +301,17 @@ function ProductsDataSection({
                       <TableCell>{row.category}</TableCell>
                       <TableCell align="right">{row.units}</TableCell>
                       <TableCell align="right">
-                        $ {row.price.toFixed(2)}
+                        {parseCurrency(row.price)}
                       </TableCell>
-                      {includeDetails && (
-                        <>
-                          <TableCell align="right">
-                            {optNum(row.inventory)}
-                          </TableCell>
-                          <TableCell align="right">{optNum(row.min)}</TableCell>
-                          <TableCell align="right">{optNum(row.max)}</TableCell>
-                          <TableCell align="right">{optNum(row.pr)}</TableCell>
-                          <TableCell align="right">
-                            {optNum(row.shortfall)}
-                          </TableCell>
-                        </>
-                      )}
+                      <TableCell align="right">
+                        {optNum(row.inventory)}
+                      </TableCell>
+                      <TableCell align="right">{optNum(row.min)}</TableCell>
+                      <TableCell align="right">{optNum(row.max)}</TableCell>
+                      <TableCell align="right">{optNum(row.pr)}</TableCell>
+                      <TableCell align="right">
+                        {optNum(row.shortfall)}
+                      </TableCell>
                       <TableCell align="right">
                         <Button
                           size="small"
@@ -332,7 +325,7 @@ function ProductsDataSection({
                             })
                           }
                         >
-                          Ver inventario
+                          Ver detalle
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -340,7 +333,7 @@ function ProductsDataSection({
                 })}
                 {filteredRows.length === 0 && !error && (
                   <TableRow>
-                    <TableCell colSpan={includeDetails ? 11 : 6} align="center">
+                    <TableCell colSpan={11} align="center">
                       {rows.length === 0
                         ? "No hay productos para este almacén."
                         : "Ningún producto coincide con la búsqueda."}
@@ -384,8 +377,8 @@ function WarehouseProductsContent({
   warehouseName: string;
 }) {
   const navigate = useNavigate();
-  const [includeDetails, setIncludeDetails] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [sort, setSort] = useState<'code' | 'price' | 'inventory' | 'shortfall'>('code');
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(50);
 
@@ -416,19 +409,20 @@ function WarehouseProductsContent({
             alignItems: { xs: "stretch", md: "center" },
           }}
         >
-          <FormControlLabel
-            sx={{ flexShrink: 0 }}
-            control={
-              <Switch
-                checked={includeDetails}
-                onChange={(_, checked) => {
-                  setIncludeDetails(checked);
-                  setPage(0);
-                }}
-              />
-            }
-            label="Inventario y mín./máx. (detalle)"
-          />
+          <FormControl size="small" sx={{ minWidth: 160, flexShrink: 0 }}>
+            <Select
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as typeof sort);
+                setPage(0);
+              }}
+            >
+              <MenuItem value="code">Ordenar por: Codigo</MenuItem>
+              <MenuItem value="price">Ordenar por: Precio</MenuItem>
+              <MenuItem value="inventory">Ordenar por: Inventario</MenuItem>
+              <MenuItem value="shortfall">Ordenar por: Déficit</MenuItem>
+            </Select>
+          </FormControl>
           <TextField
             placeholder="Buscar por código, descripción, categoría…"
             value={searchQuery}
@@ -449,24 +443,14 @@ function WarehouseProductsContent({
             }}
           />
         </Stack>
-        {!includeDetails && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ display: "block", mt: 1 }}
-          >
-            Con el detalle desactivado solo verás el catálogo completo de
-            productos sin existencias. Activa el interruptor para ver
-            existencias y déficit de este almacén.
-          </Typography>
-        )}
+
       </Paper>
 
       <ProductsDataSection
-        key={`${warehouseName}-${includeDetails}`}
+        key={`${warehouseName}`}
         warehouseName={warehouseName}
-        includeDetails={includeDetails}
         searchQuery={searchQuery}
+        sort={sort}
         page={page}
         setPage={setPage}
         rowsPerPage={rowsPerPage}

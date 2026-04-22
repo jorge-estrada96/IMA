@@ -4,17 +4,17 @@ import productsRoutes from "./routes/products";
 import warehousesRoutes from "./routes/warehouses";
 
 import { logger } from "./utils/logger";
+import { BASE_FRONT_END_FOLDER, SERVER_PORT } from "./config";
 
 const app = express();
-const port = 3000;
 
 app.use(express.json());
 
-app.use((req: Request, _res: Response, next: NextFunction) => {
-  next();
-});
+app.use(express.static(BASE_FRONT_END_FOLDER));
 
-app.use(express.static("public"));
+app.get(/^(?!\/api).*/, (req: Request, res: Response) => {
+  res.sendFile(`${BASE_FRONT_END_FOLDER}/index.html`, { root: "." });
+});
 
 app.get("/api", (req: Request, res: Response) => {
   res.status(200).send("OK");
@@ -23,6 +23,6 @@ app.get("/api", (req: Request, res: Response) => {
 app.use("/api/warehouses", warehousesRoutes);
 app.use("/api/products", productsRoutes);
 
-app.listen(port, async () => {
-  logger.info("server listening", { port });
+app.listen(SERVER_PORT, async () => {
+  logger.info("server listening", { port: SERVER_PORT });
 });

@@ -11,6 +11,8 @@ import {
   mapProductRow,
   sortByCode,
   sortByShortfall,
+  sortByPrice,
+  sortByInventory,
 } from "../helpers/products";
 import { DbfService } from "../libs/dbf";
 import { logger } from "../utils/logger";
@@ -23,6 +25,7 @@ import type {
   ProductsListOptions,
 } from "../types/products";
 import { mapWarehouseRow } from "../helpers/warehouses";
+import { parseNum } from "../utils/numbers";
 
 const FIVE_MIN_MS = 300000;
 
@@ -70,7 +73,7 @@ export class ProductsService {
     options: ProductsListOptions,
   ): Promise<ProductListResponse> {
     const warehouseNorm = warehouseName.trim().toLowerCase();
-    const { details, paginate, page, limit } = options;
+    const { details, paginate, page, limit, sort } = options;
 
     logger.info("loading products", {
       products: PRODUCTS_DB_URL,
@@ -79,6 +82,7 @@ export class ProductsService {
       paginate,
       page,
       limit,
+      sort,
     });
 
     let merged: Product[];
@@ -101,14 +105,29 @@ export class ProductsService {
       merged = qb.join(detailRows, "code", "code").get();
 
       merged = merged.map((p) => {
-        const inventory = invByCode.get(p.code) ?? 0;
+        const inventory = parseNum(invByCode.get(p.code) ?? 0, 0);
         const min = p.min;
         const shortfall =
           min !== undefined && min !== null ? inventory - min : undefined;
-        return { ...p, inventory, shortfall };
+        return { ...p, inventory, shortfall: parseNum(shortfall, 0) };
       });
 
-      merged = sortByShortfall(merged);
+
+      switch (sort) {
+        case 'price':
+          merged = sortByPrice(merged);
+          break;
+        case 'inventory':
+          merged = sortByInventory(merged);
+          break;
+        case 'shortfall':
+          merged = sortByShortfall(merged);
+          break;
+        case 'code':
+        default:
+          merged = sortByCode(merged);
+          break;
+      }
     }
 
     const total = merged.length;

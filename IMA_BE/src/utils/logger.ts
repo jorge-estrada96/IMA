@@ -35,8 +35,4 @@ export const logger = {
     console.debug(format("debug", message, meta));
   },
 
-  /** Log an error with structured fields (message, stack when Error). */
-  errorWithCause(message: string, err: unknown): void {
-    console.error(format("error", message, serializeError(err)));
-  },
 };
